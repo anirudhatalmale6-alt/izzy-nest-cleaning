@@ -187,51 +187,26 @@ if (form) {
     });
   }
 
-  form.addEventListener('submit', async (e) => {
+  // Email route: open the customer's own mail app with the booking filled in.
+  // (The old third-party relay, formsubmit.co, started blocking browser requests,
+  //  so requests never arrived. This route has no middleman at all.)
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     const bad = validStep(current);
     if (bad) { note.textContent = 'Please complete your name, phone, email and address.'; return; }
 
-    const data = new FormData(form);
-    const extras = data.getAll('extras');
-    const payload = {
-      Package: data.get('package'),
-      Extras: extras.length ? extras.join(', ') : 'None',
-      Frequency: data.get('frequency'),
-      Bedrooms: data.get('bedrooms'),
-      Bathrooms: data.get('bathrooms'),
-      Pets: data.get('pets'),
-      Parking: data.get('parking'),
-      'Special requirements': data.get('requirements') || '—',
-      Name: data.get('name'),
-      Phone: data.get('phone'),
-      Email: data.get('email'),
-      'Property address': data.get('address'),
-      'Preferred date': data.get('date') || 'Flexible',
-      'Preferred time': data.get('time') || 'Flexible',
-      'Estimated total': estimateEl.textContent,
-      _subject: 'New Izzy Nest booking — ' + data.get('name'),
-    };
+    const p = bookingPayload();
+    const lines = ['Hi Izzy Nest, I\'d like to book a clean please:', ''];
+    Object.keys(p).forEach(function (k) { if (p[k]) lines.push(k + ': ' + p[k]); });
+    const subject = 'New Izzy Nest booking — ' + (p.Name || '');
+    const mailto = 'mailto:' + BOOKING_EMAIL +
+      '?subject=' + encodeURIComponent(subject) +
+      '&body=' + encodeURIComponent(lines.join('\n'));
+    (window.__izzyNavigate || function (u) { window.location.href = u; })(mailto);
 
-    submitBtn.disabled = true;
-    note.textContent = 'Sending your request…';
-    try {
-      const res = await fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error('bad status');
-      form.reset();
-      calcEstimate();
-      showStep(0);
-      note.classList.add('ok');
-      note.textContent = 'Thank you! Your booking request has been sent — we\'ll confirm shortly. 💗';
-    } catch (err) {
-      note.textContent = 'Sorry, something went wrong. Please call or WhatsApp us on +44 7388 582981 and we\'ll sort it right away.';
-    } finally {
-      submitBtn.disabled = false;
-    }
+    note.classList.add('ok');
+    note.textContent = 'Your email app should now be open with your booking filled in — just press Send. ' +
+      'If nothing opened, tap Send on WhatsApp instead, or call us on 07388 582981.';
   });
 
   showStep(0);
